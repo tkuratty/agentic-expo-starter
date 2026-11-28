@@ -1,0 +1,25 @@
+{
+  "cli": {
+    "version": "27.10.0",
+    "requireCommit": true,
+    "appVersionSource": "remote"
+  },
+  "build": {
+    "development": {
+      "developmentClient": true,
+      "distribution": "internal",
+      "environment": "development"
+    },
+    "preview": {
+      "distribution": "internal",
+      "environment": "preview"
+    },
+    "simulator": {
+      "developmentClient": true,
+      "environment": "development",
+      "ios": {
+        "simulator": true
+      }
+    }
+  }
+}

@@ -1,0 +1,39 @@
+name: Commit emails
+
+# Checks that the author and committer emails of every commit in the PR are anonymous addresses
+# (*@users.noreply.github.com, noreply@anthropic.com, noreply@github.com), so that an email from a
+# machine's git config is caught before it reaches the history.
+#
+# So that a PR cannot rewrite this workflow or its script to pass itself, it runs on
+# pull_request_target, like guard-files.yml, and checks out only the default branch's
+# scripts/commit-emails.mjs. The PR's code is neither checked out nor run. The PR's values go
+# through env, never straight into run. It runs on edited too, since a new base branch changes the
+# PR's commits; every edited run checks again (the commits are read from the API each time).
+# GITHUB_REPOSITORY is the default variable (default GITHUB_ variables cannot be overridden).
+on:
+  pull_request_target:
+    types: [opened, reopened, synchronize, edited]
+
+permissions: {}
+
+jobs:
+  commit-emails:
+    name: Commit emails are anonymous addresses
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
+          sparse-checkout: scripts/commit-emails.mjs
+          sparse-checkout-cone-mode: false
+      - name: Check the commit emails
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PR_COMMITS: ${{ github.event.pull_request.commits }}
+        run: node scripts/commit-emails.mjs

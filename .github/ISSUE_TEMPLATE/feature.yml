@@ -1,0 +1,78 @@
+name: Feature
+description: A new feature or an improvement, sized so an AI agent can pick it up
+title: '[Feature] '
+labels: ['enhancement']
+body:
+  - type: markdown
+    attributes:
+      value: |
+        One Issue = one PR. Split larger work into child Issues.
+        Split the acceptance criteria into "Checked by tests" and "Checked on a device".
+  - type: textarea
+    id: goal
+    attributes:
+      label: Goal
+      description: Who can do what afterwards, and why it is needed
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Acceptance criteria
+      description: A checklist; say how each item is checked
+      value: |
+        Checked by tests (src/domain tests, mutation testing):
+        - [ ] 
+
+        Checked on a device or simulator:
+        - [ ] 
+    validations:
+      required: true
+  - type: textarea
+    id: bug-kinds
+    attributes:
+      label: Bug kinds to prevent
+      description: 2-3 concrete ways this could break. The reviewer injects such bugs and checks that tests catch them (issue-workflow skill)
+      placeholder: |
+        - An off-by-one makes the counter skip a step
+        - The screen keeps reading the sensor after permission is denied
+    validations:
+      required: true
+  - type: textarea
+    id: scope
+    attributes:
+      label: Scope
+      description: What to do and what not to do. "Out of scope" keeps agents from widening the work
+      value: |
+        In scope:
+        - 
+
+        Out of scope:
+        - 
+    validations:
+      required: true
+  - type: textarea
+    id: context
+    attributes:
+      label: Related decisions and material
+      description: Related ADRs (docs/adr/), docs, Issues, links
+  - type: textarea
+    id: hints
+    attributes:
+      label: Implementation hints
+      description: Files likely to change, libraries, things to watch (optional)
+  - type: dropdown
+    id: environment
+    attributes:
+      label: Where the work can be done
+      options:
+        - Anywhere (cloud or CI is enough; logic, docs, config only)
+        - Code anywhere, but a device is needed to check
+        - Needs a Mac (native build, adding native libraries, Xcode)
+    validations:
+      required: true
+  - type: textarea
+    id: decisions
+    attributes:
+      label: Decisions needed
+      description: Points likely to need a decision while working. Record decisions as ADRs (optional)

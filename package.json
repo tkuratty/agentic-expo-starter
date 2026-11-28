@@ -1,0 +1,72 @@
+{
+  "name": "agentic-expo-starter",
+  "version": "1.0.0",
+  "main": "expo-router/entry",
+  "dependencies": {
+    "@expo/metro-runtime": "~58.0.17",
+    "expo": "~58.0.26",
+    "expo-constants": "~58.0.16",
+    "expo-dev-client": "~58.0.21",
+    "expo-linking": "~58.0.17",
+    "expo-router": "~58.0.32",
+    "expo-status-bar": "~58.0.5",
+    "expo-system-ui": "~58.0.7",
+    "react": "19.3.0",
+    "react-dom": "19.3.0",
+    "react-native": "0.88.1",
+    "react-native-safe-area-context": "~5.11.1",
+    "react-native-screens": "~4.30.1",
+    "react-native-web": "^0.21.4"
+  },
+  "devDependencies": {
+    "@ast-grep/cli": "^0.51.3",
+    "@mizchi/mutator": "^0.5.3",
+    "@playwright/test": "1.63.0",
+    "@types/node": "^24.19.2",
+    "@types/react": "~19.3.0",
+    "eslint": "^9.39.5",
+    "eslint-config-expo": "~58.0.4",
+    "eslint-config-prettier": "^10.1.8",
+    "globals": "^16.5.0",
+    "knip": "^6.47.0",
+    "prettier": "^3.10.1",
+    "typescript": "~6.0.3",
+    "typescript-eslint": "^8.73.0",
+    "vitest": "^5.1.1"
+  },
+  "scripts": {
+    "start": "expo start",
+    "web": "expo start --web",
+    "env": "node scripts/dev-env.mjs",
+    "ios": "node scripts/dev-env.mjs require ios-local-build && expo run:ios",
+    "verify:ios": "node scripts/dev-env.mjs require ios-local-build && expo prebuild --platform ios --clean && xcodebuild -workspace ios/Starter.xcworkspace -scheme Starter -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build",
+    "android": "node scripts/dev-env.mjs require android-local-build && expo run:android",
+    "build:ios:cloud": "node scripts/dev-env.mjs require eas && node scripts/eas-build.mjs development",
+    "build:ios:preview": "node scripts/dev-env.mjs require eas && node scripts/eas-build.mjs preview",
+    "build:ios:simulator": "node scripts/dev-env.mjs require eas && node scripts/eas-build.mjs simulator",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.test.json",
+    "lint": "eslint . --max-warnings 0",
+    "lint:rules": "ast-grep test --skip-snapshot-tests && ast-grep scan --error",
+    "lint:dead": "knip",
+    "lint:similarity": "node scripts/dev-env.mjs run-if similarity -- similarity-ts src --threshold 0.85 --fail-on-duplicates",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:e2e": "node scripts/dev-env.mjs require web && playwright test",
+    "test:mutation": "mutator",
+    "test:mutation:diff": "mutator --since origin/main --fail-on-survived",
+    "check": "npm run typecheck && npm run lint && npm run lint:rules && npm run lint:dead && npm run format:check && npm test",
+    "check:full": "npm run check && npm run bundle && npm run lint:similarity && npm run test:mutation && node scripts/dev-env.mjs run-if web -- npm run test:e2e",
+    "doctor": "expo-doctor",
+    "bundle": "expo export --platform ios --platform android --platform web --output-dir dist"
+  },
+  "private": true,
+  "allowScripts": {
+    "@ast-grep/cli": true,
+    "fsevents": true
+  },
+  "engines": {
+    "node": ">=24"
+  }
+}

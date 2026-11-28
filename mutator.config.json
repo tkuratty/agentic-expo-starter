@@ -1,0 +1,19 @@
+{
+  "$schema": "./node_modules/@mizchi/mutator/schema/mutator.config.schema.json",
+  "include": [
+    "src/domain/**/*.ts",
+    "scripts/guard-check.mjs",
+    "scripts/commit-emails.mjs",
+    "scripts/docs-only.mjs",
+    "scripts/eas-build.mjs"
+  ],
+  "exclude": ["src/**/*.test.ts"],
+  "arid": false,
+  "critical": [
+    "src/domain/**/*.ts",
+    "scripts/guard-check.mjs",
+    "scripts/commit-emails.mjs",
+    "scripts/docs-only.mjs",
+    "scripts/eas-build.mjs"
+  ]
+}

@@ -1,0 +1,47 @@
+name: Chore
+description: Build, CI, lint, test harness, dependency updates, workflow docs
+title: '[Chore] '
+labels: ['chore']
+body:
+  - type: textarea
+    id: goal
+    attributes:
+      label: Goal
+      description: What to improve, or what is getting in the way
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Acceptance criteria
+      value: |
+        - [ ] npm run check passes
+        - [ ] 
+    validations:
+      required: true
+  - type: textarea
+    id: scope
+    attributes:
+      label: Scope
+      description: What to do and what not to do. Say if guard files (issue-workflow skill) will change
+      value: |
+        In scope:
+        - 
+
+        Out of scope:
+        - 
+  - type: textarea
+    id: context
+    attributes:
+      label: Related decisions and material
+      description: Related ADRs, links
+  - type: dropdown
+    id: environment
+    attributes:
+      label: Where the work can be done
+      options:
+        - Anywhere
+        - Needs checking on both Mac and Windows
+        - Needs a Mac
+    validations:
+      required: true

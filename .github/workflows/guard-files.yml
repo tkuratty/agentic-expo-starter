@@ -1,0 +1,67 @@
+name: Guard files and issue link
+
+# A PR that changes a guard file (the CI definitions, .claude/settings.json and the CI scripts; the
+# list is GUARD_FILES in scripts/guard-check.mjs) fails until a person reviews it and adds the
+# "human-approved" label. Pushing more commits, reopening the PR or changing its base branch after
+# that removes the label and checks again. The reviewed-sha job checks that the PR body's
+# "Reviewed commit" is the PR's HEAD.
+# The guard job also checks that the PR body links an issue (Closes / Fixes / Resolves #<number>).
+# A PR without the link fails even when it changes no guard file.
+#
+# So that a PR cannot rewrite this workflow or its script to pass itself, it runs on
+# pull_request_target, which uses the default branch's definition, and checks out only the default
+# branch's scripts/guard-check.mjs. The PR's code is neither checked out nor run. The PR's values
+# (its body and so on) go through env, never straight into run. The labels are read from the API at
+# run time, not from the event (the event's copy can be stale).
+# GITHUB_REPOSITORY is the default variable (default GITHUB_ variables cannot be overridden).
+# No concurrency: a pending run in the same group would be cancelled, and a cancelled synchronize
+# run would never send the label DELETE.
+on:
+  pull_request_target:
+    types: [opened, reopened, synchronize, edited, labeled, unlabeled]
+
+permissions: {}
+
+jobs:
+  guard:
+    name: Linked to an issue, and guard file changes approved by a person
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
+          sparse-checkout: scripts/guard-check.mjs
+          sparse-checkout-cone-mode: false
+      - name: Check the guard file changes, the label and the issue link
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PR_ACTION: ${{ github.event.action }}
+          PR_CHANGED_FILES: ${{ github.event.pull_request.changed_files }}
+          PR_BASE_CHANGED: ${{ github.event.changes.base != null }}
+          PR_BODY: ${{ github.event.pull_request.body }}
+        run: node scripts/guard-check.mjs guard
+
+  reviewed-sha:
+    name: The reviewed commit is the PR's HEAD
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
+          sparse-checkout: scripts/guard-check.mjs
+          sparse-checkout-cone-mode: false
+      - name: Check the SHA of the reviewed commit
+        env:
+          PR_BODY: ${{ github.event.pull_request.body }}
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: node scripts/guard-check.mjs reviewed-sha

@@ -1,0 +1,20 @@
+{
+  // Tests, the Vitest config and the Playwright tests (e2e/, playwright.config.ts) run on Node,
+  // so they may use Node's types (e.g. node:sqlite).
+  // App code is checked by tsconfig.json without them, so Node-only globals such as Buffer are a
+  // type error there. process is still declared there, by expo/types (Metro's process.env).
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "types": ["node"]
+  },
+  "include": [
+    "src/**/__tests__/**/*.ts",
+    "src/**/__tests__/**/*.tsx",
+    "scripts/**/__tests__/**/*.ts",
+    "scripts/**/__tests__/**/*.tsx",
+    "vitest.config.mts",
+    "e2e/**/*.ts",
+    "playwright.config.ts"
+  ],
+  "exclude": ["node_modules", "ios", "android", ".expo", ".mutator", ".claude/worktrees"]
+}

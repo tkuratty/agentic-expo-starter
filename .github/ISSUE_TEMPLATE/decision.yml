@@ -1,0 +1,61 @@
+name: Decision
+description: Investigate and decide a policy or technology. The outcome becomes an ADR
+title: '[Decision] '
+labels: ['decision']
+body:
+  - type: markdown
+    attributes:
+      value: |
+        When decided, add an ADR in docs/adr/ (with the options not chosen and why) and close this Issue.
+
+        Post questions and recommendations as comments, not in this body (`decide` skill). Add a "Questions and recommendations" comment per round and record answers as `Q → A` in a "Decided" comment. Keep the `needs-decision` label while the user's decision is needed.
+  - type: textarea
+    id: question
+    attributes:
+      label: What to decide
+      description: The question in one sentence
+    validations:
+      required: true
+  - type: textarea
+    id: background
+    attributes:
+      label: Background
+      description: Why decide now. Related ADRs
+    validations:
+      required: true
+  - type: textarea
+    id: candidates
+    attributes:
+      label: Options
+      description: Options known so far. Investigation may add more
+      value: |
+        - Option A:
+        - Option B:
+  - type: textarea
+    id: criteria
+    attributes:
+      label: Criteria
+      description: What matters when choosing (cost, privacy, both platforms, effort, speed...)
+    validations:
+      required: true
+  - type: textarea
+    id: done
+    attributes:
+      label: Done when
+      value: |
+        - [ ] The decisions are recorded on this Issue as `Q → A`
+        - [ ] An ADR is added (with options and why they were rejected)
+        - [ ] Affected Issues have their prerequisites, acceptance criteria and labels updated
+        - [ ] Results of any prototype or measurement are in the ADR
+    validations:
+      required: true
+  - type: dropdown
+    id: environment
+    attributes:
+      label: Where the work can be done
+      options:
+        - Anywhere (reading docs and references)
+        - A device is needed for a prototype
+        - Needs a Mac
+    validations:
+      required: true

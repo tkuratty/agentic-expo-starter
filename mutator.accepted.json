@@ -1,0 +1,30 @@
+{
+  "1562awipje7": {
+    "reason": "equivalent: the initial value of why is never read. The loop runs REMOVE_ATTEMPTS (3) times, and every attempt either returns or assigns why (from the status, or String(error) in the catch), before the message after the loop uses it",
+    "where": "scripts/guard-check.mjs:268:13 '' -> 'Stryker was here!'"
+  },
+  "188wsbgdt2c": {
+    "reason": "equivalent: the fallback only replaces a null or undefined body, and neither '' nor 'Stryker was here!' contains a closing keyword followed by ' #<digits>', so the result is false either way",
+    "where": "scripts/guard-check.mjs:121:33 '' -> 'Stryker was here!'"
+  },
+  "1okifnu9xfa": {
+    "reason": "equivalent: String.prototype.split always returns at least one element, so [0] is never undefined; the ?. is only there for noUncheckedIndexedAccess",
+    "where": "scripts/eas-build.mjs:105:47 ?. -> ."
+  },
+  "1xiu29068kt": {
+    "reason": "equivalent: only Error values reach this catch. runGuard catches everything itself and never throws; runReviewedSha throws only the Error from required(), and decideReviewedSha and fail() do not throw on the string or undefined values process.env gives",
+    "where": "scripts/guard-check.mjs:361:10 error instanceof Error -> true"
+  },
+  "2flqqfvmjqi": {
+    "reason": "equivalent: args.length === 1 already makes profile a string (args is string[]), and PROFILES.includes(undefined) is false anyway; the check is only there for TypeScript narrowing",
+    "where": "scripts/eas-build.mjs:30:28 profile !== undefined -> true"
+  },
+  "822kryjgaa": {
+    "reason": "equivalent: LINKED_ISSUE is only used with .test() and is not anchored at the end, so '#[0-9]+' and '#[0-9]' match exactly the same bodies (one digit after '#' is enough either way)",
+    "where": "scripts/guard-check.mjs:113:22 /(close[sd]?|fix(e[sd])?|resolve[sd]?) +#[0-9]+/i -> /(close[sd]?|fix(e[sd])?|resolve[sd]?) +#[0-9]/i"
+  },
+  "eovinvx0xf": {
+    "reason": "equivalent: the fallback is only split into lines and searched for 'Reviewed commit'; neither '' nor 'Stryker was here!' contains it, so a missing body gives no SHA either way",
+    "where": "scripts/guard-check.mjs:139:19 '' -> 'Stryker was here!'"
+  }
+}

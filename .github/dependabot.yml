@@ -1,0 +1,20 @@
+# Dependabot settings
+#
+# Vulnerabilities come only through Dependabot security updates. Turn on alerts and security
+# updates in the repository's Settings. This file is here to stop version updates.
+#
+# - open-pull-requests-limit: 0 stops only version update PRs. It does not apply to security update
+#   PRs (they have their own fixed limit of 10).
+#   https://docs.github.com/en/code-security/dependabot/working-with-dependabot/dependabot-options-reference
+# - schedule is a required key, so it is here, but with the limit at 0 no version update PR comes.
+# - Agents do not merge Dependabot PRs. A person checks the build and merges them.
+# - github-actions is not listed. The actions are pinned by SHA, and updating them changes the guard
+#   files (.github/workflows/).
+# - Add open-pull-requests-limit: 0 to any entry you add (scripts/__tests__/dependabot-config.test.ts).
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 0

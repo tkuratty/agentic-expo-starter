@@ -1,0 +1,66 @@
+# Learn more https://docs.github.com/en/get-started/getting-started-with-git/ignoring-files
+
+# dependencies
+node_modules/
+
+# Expo
+.expo/
+dist/
+web-build/
+
+# screenshots and the web export from npm run web:shot (scripts/web-shot.mjs)
+web-shots/
+
+# npm run test:e2e (playwright.config.ts): the web export, and screenshots and traces of failed tests
+e2e-site/
+test-results/
+playwright-report/
+expo-env.d.ts
+
+# Native
+.kotlin/
+*.orig.*
+*.jks
+*.p8
+*.p12
+*.key
+*.mobileprovision
+# More iOS signing files: certificates, signing requests and provisioning profiles (#123)
+*.cer
+*.certSigningRequest
+*.provisionprofile
+
+# Metro
+.metro-health-check*
+
+# debug
+npm-debug.*
+yarn-debug.*
+yarn-error.*
+
+# macOS
+.DS_Store
+*.pem
+
+# local env files and secrets: they can hold keys, account names or e-mail addresses (#123)
+.env*.local
+.env
+.env.*
+!.env.example
+# direnv
+.envrc
+credentials.json
+# Claude Code settings for this machine only (.claude/settings.json is shared and committed)
+.claude/settings.local.json
+# git worktrees of Claude Code subagents run with isolation: worktree (#159)
+.claude/worktrees/
+
+# typescript
+*.tsbuildinfo
+
+# generated native folders
+/ios
+/android
+
+# mutation testing cache and reports (commit mutator.accepted.json)
+.mutator/

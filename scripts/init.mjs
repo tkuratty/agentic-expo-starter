@@ -475,7 +475,7 @@ function errorMessage(error) {
  *   setPrompt: (prompt: string) => void,
  *   prompt: () => void,
  *   close: () => void,
- *   [Symbol.asyncIterator]: () => AsyncIterator<string>,
+ *   [Symbol.asyncIterator]: () => AsyncIterator<string, undefined>,
  * }} Prompter
  * @typedef {(options: { input: NodeJS.ReadableStream, output: NodeJS.WritableStream }) => Prompter}
  *   OpenPrompter
@@ -500,7 +500,7 @@ function errorMessage(error) {
 export async function main({ args, scriptDir, stdin, stdout, log, error, createInterface: open }) {
   /** @type {Prompter | undefined} */
   let prompter;
-  /** @type {AsyncIterator<string> | undefined} */
+  /** @type {AsyncIterator<string, undefined> | undefined} */
   let lines;
   let closed = false;
   try {
@@ -522,8 +522,8 @@ export async function main({ args, scriptDir, stdin, stdout, log, error, createI
           prompter.setPrompt(prompt);
           prompter.prompt();
         }
-        const line = await /** @type {AsyncIterator<string>} */ (lines).next();
-        return line.done === true ? undefined : line.value;
+        // At the end of the input the value is undefined
+        return (await /** @type {AsyncIterator<string, undefined>} */ (lines).next()).value;
       },
       log,
       error,

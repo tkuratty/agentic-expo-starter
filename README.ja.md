@@ -25,8 +25,13 @@ Expo と AI エージェント（Claude Code）で、iOS アプリをひとり�
    npm run env
    ```
 
-3. アプリの名前を変える: `app.json` の `name`・`slug`・`scheme`・`ios.bundleIdentifier`・`android.package` を直す
-   - TODO: 名前をまとめて変える初期化スクリプトは、あとで用意します
+3. `npm run init` でアプリの名前を変える。アプリ名・slug（URL スキームにも使う）・Bundle Identifier（Android の package にも使う）・GitHub のリポジトリ（`owner/name`）を聞かれる。`--name`・`--slug`・`--bundle-id`・`--repo` で渡してもよい:
+
+   ```bash
+   npm run init -- --name "My App" --slug my-app --bundle-id com.yourname.myapp --repo yourname/my-app
+   ```
+
+   どのファイルも変える前にすべての値を確かめ、2 回目は動かず、EAS にも GitHub にもログインしない。終わりに、残りの作業（push、下のラベル、`eas init` と `EAS_PROJECT_ID`）を表示する。`eas init` の前に、結果をコミットしておく
 4. GitHub で:
    - ラベル `in-progress`・`needs-decision`・`ready`・`human-approved` を作る（Issue のテンプレートが使う `enhancement`・`bug`・`decision`・`chore` も）
    - リポジトリのセキュリティの設定で、Dependabot のアラートとセキュリティ更新を有効にする

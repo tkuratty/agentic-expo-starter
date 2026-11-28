@@ -25,8 +25,13 @@ A GitHub template for building an iOS app alone, cheaply, with Expo and AI agent
    npm run env
    ```
 
-3. Rename the app: edit `name`, `slug`, `scheme`, `ios.bundleIdentifier` and `android.package` in `app.json`.
-   - TODO: an init script that does the renaming will come later.
+3. Rename the app with `npm run init`. It asks for the app name, the slug (also the URL scheme), the bundle identifier (also the Android package) and the GitHub repository (`owner/name`), or takes them as `--name`, `--slug`, `--bundle-id` and `--repo`:
+
+   ```bash
+   npm run init -- --name "My App" --slug my-app --bundle-id com.yourname.myapp --repo yourname/my-app
+   ```
+
+   It checks every value before changing any file, refuses to run twice, and never signs in to EAS or GitHub. At the end it prints what is left for you (pushing, the labels below, `eas init` and `EAS_PROJECT_ID`). Commit the result before running `eas init`.
 4. On GitHub:
    - Create the labels `in-progress`, `needs-decision`, `ready`, `human-approved` (plus `enhancement`, `bug`, `decision`, `chore` used by the Issue templates).
    - In the repository's security settings, enable Dependabot alerts and Dependabot security updates.

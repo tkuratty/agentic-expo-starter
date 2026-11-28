@@ -449,27 +449,59 @@ function errorMessage(error) {
   return error instanceof Error ? error.message : String(error);
 }
 
-const entry = process.argv[1];
-if (entry !== undefined && import.meta.url === pathToFileURL(entry).href) {
-  /** @type {ReturnType<typeof createInterface> | undefined} */
-  let readline;
+/**
+ * @typedef {{ question: (prompt: string) => Promise<string>, close: () => void }} Prompter
+ * @typedef {(options: { input: NodeJS.ReadableStream, output: NodeJS.WritableStream }) => Prompter}
+ *   OpenPrompter
+ */
+
+/**
+ * The command line: runInit on the project this script is in (the parent of `scriptDir`). In a
+ * terminal it opens the prompt on the first question only, and always closes it at the end.
+ * @param {{
+ *   args: readonly string[],
+ *   scriptDir: string,
+ *   stdin: NodeJS.ReadableStream & { isTTY?: boolean },
+ *   stdout: NodeJS.WritableStream,
+ *   log: (line: string) => void,
+ *   error: (line: string) => void,
+ *   createInterface: OpenPrompter,
+ * }} options
+ * @returns {Promise<number>} the exit code
+ */
+export async function main({ args, scriptDir, stdin, stdout, log, error, createInterface: open }) {
+  /** @type {Prompter | undefined} */
+  let prompter;
   try {
-    process.exitCode = await runInit({
-      args: process.argv.slice(2),
-      root: join(import.meta.dirname, '..'),
-      isTTY: process.stdin.isTTY === true,
+    return await runInit({
+      args,
+      root: join(scriptDir, '..'),
+      isTTY: stdin.isTTY === true,
       ask: (prompt) => {
-        readline ??= createInterface({ input: process.stdin, output: process.stdout });
-        return readline.question(prompt);
+        prompter ??= open({ input: stdin, output: stdout });
+        return prompter.question(prompt);
       },
-      log: (line) => {
-        console.log(line);
-      },
-      error: (line) => {
-        console.error(line);
-      },
+      log,
+      error,
     });
   } finally {
-    readline?.close();
+    prompter?.close();
   }
+}
+
+const entry = process.argv[1];
+if (entry !== undefined && import.meta.url === pathToFileURL(entry).href) {
+  process.exitCode = await main({
+    args: process.argv.slice(2),
+    scriptDir: import.meta.dirname,
+    stdin: process.stdin,
+    stdout: process.stdout,
+    log: (line) => {
+      console.log(line);
+    },
+    error: (line) => {
+      console.error(line);
+    },
+    createInterface,
+  });
 }

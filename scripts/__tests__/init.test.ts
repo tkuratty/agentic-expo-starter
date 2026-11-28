@@ -2,6 +2,7 @@ import { spawnSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import * as realFs from 'node:fs';
 import { join } from 'node:path';
+import { PassThrough } from 'node:stream';
 import { runInNewContext } from 'node:vm';
 import { check, format, resolveConfig } from 'prettier';
 import { afterAll, describe, expect, it } from 'vitest';
@@ -15,6 +16,7 @@ import { copyFiles, INIT_SCRIPT, isInitialized, ROOT, snapshot, tempDir } from '
 // need them are skipped there.
 const {
   EDITED_FILES,
+  main,
   parseInput,
   planChanges,
   applyChanges,
@@ -721,6 +723,98 @@ describe('applyChanges', () => {
     expect(readFileSync(join(root, 'a.txt'), 'utf8')).toBe('new a');
     expect(readFileSync(join(root, 'b.txt'), 'utf8')).toBe('new b');
     expect(readdirSync(root).sort()).toEqual(['a.txt', 'b.txt']);
+  });
+});
+
+describe.skipIf(!TEMPLATE)('main', () => {
+  type Opened = { input: unknown; output: unknown };
+
+  // main with a fake prompt in place of node:readline; `answers` are what the prompt returns
+  function runMain(
+    root: string,
+    args: readonly string[],
+    options: { isTTY?: boolean; answers?: string[]; failQuestion?: boolean } = {},
+  ) {
+    const stdin = Object.assign(new PassThrough(), { isTTY: options.isTTY });
+    const stdout = new PassThrough();
+    const opened: Opened[] = [];
+    const asked: string[] = [];
+    let closed = 0;
+    const err: string[] = [];
+    const answers = [...(options.answers ?? [])];
+    const promise = main({
+      args,
+      scriptDir: join(root, 'scripts'),
+      stdin,
+      stdout,
+      log: () => undefined,
+      error: (line) => err.push(line),
+      createInterface: (openOptions) => {
+        opened.push(openOptions);
+        return {
+          question: (prompt) => {
+            asked.push(prompt);
+            return options.failQuestion === true
+              ? Promise.reject(new Error('input closed'))
+              : Promise.resolve(answers.shift() ?? '');
+          },
+          close: () => {
+            closed++;
+          },
+        };
+      },
+    });
+    return { promise, stdin, stdout, opened, asked, err, closed: () => closed };
+  }
+
+  it('changes the project that holds the script directory', async () => {
+    const root = copy();
+    const run = runMain(root, VALID_ARGS);
+    expect(await run.promise).toBe(0);
+    expect((readJson(root, 'app.json') as AppJson).expo.slug).toBe('sample-notes');
+    expect(run.opened).toEqual([]);
+    expect(run.closed()).toBe(0);
+  });
+
+  it.each([undefined, false])(
+    'with isTTY %s, asks nothing and fails on missing input',
+    async (isTTY) => {
+      const root = copy();
+      const before = snapshot(root, EDITED_FILES);
+      const run = runMain(root, VALID, { isTTY, answers: ['a.b', 'a/b'] });
+      expect(await run.promise).toBe(1);
+      expect(run.err.join('\n')).toContain('Missing --bundle-id, --repo.');
+      expect(run.opened).toEqual([]);
+      expect(snapshot(root, EDITED_FILES)).toEqual(before);
+    },
+  );
+
+  it('in a terminal, opens one prompt on the first question and closes it', async () => {
+    const root = copy();
+    const run = runMain(root, VALID, { isTTY: true, answers: ['a.b', 'a/b'] });
+    expect(await run.promise).toBe(0);
+    expect(run.opened).toHaveLength(1);
+    expect(run.opened[0]?.input).toBe(run.stdin);
+    expect(run.opened[0]?.output).toBe(run.stdout);
+    expect(run.asked).toHaveLength(2);
+    expect(run.closed()).toBe(1);
+    expect((readJson(root, 'app.json') as AppJson).expo.ios.bundleIdentifier).toBe('a.b');
+  });
+
+  it('in a terminal, opens no prompt when everything is given', async () => {
+    const root = copy();
+    const run = runMain(root, VALID_ARGS, { isTTY: true });
+    expect(await run.promise).toBe(0);
+    expect(run.opened).toEqual([]);
+  });
+
+  it('closes the prompt when a question fails, and writes nothing', async () => {
+    const root = copy();
+    const before = snapshot(root, EDITED_FILES);
+    const run = runMain(root, VALID, { isTTY: true, failQuestion: true });
+    await expect(run.promise).rejects.toThrow('input closed');
+    expect(run.closed()).toBe(1);
+    expect(snapshot(root, EDITED_FILES)).toEqual(before);
   });
 });
 

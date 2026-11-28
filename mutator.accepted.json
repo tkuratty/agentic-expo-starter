@@ -3,6 +3,10 @@
     "reason": "equivalent: the initial value of why is never read. The loop runs REMOVE_ATTEMPTS (3) times, and every attempt either returns or assigns why (from the status, or String(error) in the catch), before the message after the loop uses it",
     "where": "scripts/guard-check.mjs:268:13 '' -> 'Stryker was here!'"
   },
+  "16wdapdnk8c": {
+    "reason": "equivalent: readFileSync with an empty encoding returns a Buffer, and JSON.parse reads a Buffer as its UTF-8 text, so app.json parses the same",
+    "where": "scripts/init.mjs:437:65 'utf8' -> ''"
+  },
   "188wsbgdt2c": {
     "reason": "equivalent: the fallback only replaces a null or undefined body, and neither '' nor 'Stryker was here!' contains a closing keyword followed by ' #<digits>', so the result is false either way",
     "where": "scripts/guard-check.mjs:121:33 '' -> 'Stryker was here!'"

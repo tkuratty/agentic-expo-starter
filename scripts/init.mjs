@@ -92,7 +92,7 @@ export function parseInput(args) {
     if (values.repo !== undefined) input.repo = values.repo;
     return { ok: true, help: values.help === true, values: input };
   } catch (error) {
-    return { ok: false, message: error instanceof Error ? error.message : String(error) };
+    return { ok: false, message: errorMessage(error) };
   }
 }
 
@@ -161,9 +161,9 @@ export function validateBundleId(id) {
   return undefined;
 }
 
-// GitHub user and organization names: letters, digits and single hyphens between them, at most 39
-const OWNER = /^[A-Za-z0-9](?:-?[A-Za-z0-9]){0,38}$/;
-const REPO_NAME = /^[A-Za-z0-9._-]{1,100}$/;
+// owner/name. GitHub user and organization names: letters, digits and single hyphens between
+// them, at most 39. Repository names: letters, digits, ".", "_" and "-", at most 100
+const REPO = /^[A-Za-z0-9](?:-?[A-Za-z0-9]){0,38}\/[A-Za-z0-9._-]{1,100}$/;
 const NOT_NPM_NAMES = new Set(['node_modules', 'favicon.ico']);
 
 /**
@@ -171,9 +171,8 @@ const NOT_NPM_NAMES = new Set(['node_modules', 'favicon.ico']);
  * @returns {string | undefined}
  */
 export function validateRepo(repo) {
-  const parts = repo.split('/');
-  const [owner = '', name = ''] = parts;
-  if (parts.length !== 2 || !OWNER.test(owner) || !REPO_NAME.test(name) || /^\.\.?$/.test(name)) {
+  const name = repoName(repo);
+  if (!REPO.test(repo) || name === '.' || name === '..') {
     return 'must be a GitHub repo as owner/name';
   }
   const packageName = name.toLowerCase();
@@ -182,6 +181,15 @@ export function validateRepo(repo) {
   }
   if (packageName === DEFAULT_PACKAGE) return 'is the template name';
   return undefined;
+}
+
+/**
+ * The part after the slash of owner/name.
+ * @param {string} repo
+ * @returns {string}
+ */
+function repoName(repo) {
+  return repo.slice(repo.indexOf('/') + 1);
 }
 
 /** @type {Record<Key, (value: string) => string | undefined>} */
@@ -221,10 +229,10 @@ function edit(search, replacement, count = 1) {
  * @param {Input} input
  */
 function editsFor(input) {
-  const repoName = input.repo.split('/')[1] ?? '';
-  const packageName = JSON.stringify(repoName.toLowerCase());
+  const name = repoName(input.repo);
+  const packageName = JSON.stringify(name.toLowerCase());
   const json = JSON.stringify;
-  const heading = edit(`# ${DEFAULT_PACKAGE}`, `# ${repoName}`);
+  const heading = edit(`# ${DEFAULT_PACKAGE}`, `# ${name}`);
   return {
     'app.json': [
       edit(`"name": ${json(DEFAULT_NAME)}`, `"name": ${json(input.name)}`),
@@ -257,11 +265,9 @@ function editsFor(input) {
  * @returns {{ ok: true, files: FileChange[] } | { ok: false, message: string }}
  */
 export function planChanges(root, input) {
-  /** @type {Record<string, ReturnType<typeof edit>[]>} */
-  const edits = editsFor(input);
   /** @type {FileChange[]} */
   const files = [];
-  for (const file of EDITED_FILES) {
+  for (const [file, edits] of Object.entries(editsFor(input))) {
     const path = join(root, file);
     let original;
     try {
@@ -270,7 +276,7 @@ export function planChanges(root, input) {
       return { ok: false, message: `Could not read ${file}: ${errorMessage(error)}` };
     }
     let content = original;
-    for (const { search, replacement, count } of edits[file] ?? []) {
+    for (const { search, replacement, count } of edits) {
       const pieces = content.split(search);
       if (pieces.length - 1 !== count) {
         return {
@@ -388,17 +394,17 @@ export async function runInit({ args, root, isTTY, ask, log, error, fs = realFs 
     error(`Missing ${missing.map((f) => f.option).join(', ')}. ${NOTHING_CHANGED}\n\n${USAGE}`);
     return 1;
   }
-  for (const field of missing) values[field.key] = await ask(`${field.prompt}: `);
+  // Asks, in order, for each value that is missing
+  for (const { key, prompt } of FIELDS) {
+    values[key] = (values[key] ?? (await ask(`${prompt}: `))).trim();
+  }
+  const input = /** @type {Input} */ (values);
 
-  /** @type {Input} */
-  const input = { name: '', slug: '', bundleId: '', repo: '' };
   /** @type {string[]} */
   const problems = [];
   for (const { key, option } of FIELDS) {
-    const value = (values[key] ?? '').trim();
-    input[key] = value;
-    const problem = VALIDATORS[key](value);
-    if (problem !== undefined) problems.push(`${option} ${JSON.stringify(value)} ${problem}`);
+    const problem = VALIDATORS[key](input[key]);
+    if (problem !== undefined) problems.push(`${option} ${JSON.stringify(input[key])} ${problem}`);
   }
   if (problems.length > 0) {
     error([...problems, NOTHING_CHANGED].join('\n'));
@@ -415,7 +421,7 @@ export async function runInit({ args, root, isTTY, ask, log, error, fs = realFs 
     error(result.message);
     return 1;
   }
-  log(`Initialized ${input.name}. Changed: ${EDITED_FILES.join(', ')}.`);
+  log(`Initialized ${input.name}. Changed: ${plan.files.map((f) => f.file).join(', ')}.`);
   log('');
   for (const line of nextSteps(input)) log(line);
   return 0;

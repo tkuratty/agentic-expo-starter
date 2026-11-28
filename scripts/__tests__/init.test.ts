@@ -167,12 +167,16 @@ describe('validateBundleId', () => {
     expect(validateBundleId(id)).toMatch(/bundle ID/);
   });
 
-  it.each(['io.new.notes', 'com.someone.class', 'true.app.x'])(
-    'rejects %j, which has a Java keyword',
-    (id) => {
-      expect(validateBundleId(id)).toMatch(/Java keyword/);
-    },
-  );
+  it.each([
+    'io.new.notes',
+    'com.someone.class',
+    'true.app.x',
+    'io.enum.x',
+    'io.super.x',
+    'io.null.x',
+  ])('rejects %j, which has a Java keyword', (id) => {
+    expect(validateBundleId(id)).toMatch(/Java keyword/);
+  });
 
   it.each(['com.example.starter', 'com.example.notes', 'Com.Example.Notes', 'com.example.a.b'])(
     'rejects %j in the example namespace',
@@ -245,7 +249,13 @@ describe('parseInput', () => {
   });
 
   it('leaves out the options that are not given', () => {
-    expect(parseInput(['--slug', 'x'])).toEqual({ ok: true, help: false, values: { slug: 'x' } });
+    expect(parseInput(['--slug', 'x'])).toStrictEqual({
+      ok: true,
+      help: false,
+      values: { slug: 'x' },
+    });
+    expect(Object.keys(parseInput([]))).toEqual(['ok', 'help', 'values']);
+    expect(parseInput([])).toStrictEqual({ ok: true, help: false, values: {} });
   });
 
   it('reads --help', () => {
@@ -297,6 +307,10 @@ describe('nextSteps', () => {
     'EAS_PROJECT_ID',
     'git checkout -- app.json',
     'docs/eas-build.md',
+    'enhancement, bug, decision and chore',
+    'install EAS CLI at the version in eas.json',
+    'EAS environment variables (development, preview)',
+    'that also undoes this init',
   ])('mentions %s', (text) => {
     expect(steps).toContain(text);
   });
@@ -336,7 +350,18 @@ describe.skipIf(!TEMPLATE)('runInit on a copy of the template', () => {
     for (const readme of ['README.md', 'README.ja.md']) {
       expect(readFileSync(join(root, readme), 'utf8').split('\n')[0]).toBe('# Sample-Notes');
     }
-    expect(result.out).toContain('https://github.com/someone/Sample-Notes');
+    expect(result.out).toBe(
+      [
+        'Initialized Sample Notes. Changed: app.json, package.json, package-lock.json, src/app/_layout.tsx, README.md, README.ja.md.',
+        '',
+        ...nextSteps({
+          name: 'Sample Notes',
+          slug: 'sample-notes',
+          bundleId: 'io.github.someone.samplenotes',
+          repo: 'someone/Sample-Notes',
+        }),
+      ].join('\n'),
+    );
   });
 
   it('changes nothing else in the files', async () => {
@@ -425,9 +450,15 @@ describe.skipIf(!TEMPLATE)('runInit on a copy of the template', () => {
       'x',
     ]);
     expect(result.code).toBe(1);
-    for (const option of ['--name', '--slug', '--bundle-id', '--repo']) {
-      expect(result.err).toContain(option);
-    }
+    expect(result.err).toBe(
+      [
+        '--name "" is empty',
+        `--slug "X" ${validateSlug('X') ?? ''}`,
+        `--bundle-id "x" ${validateBundleId('x') ?? ''}`,
+        '--repo "x" must be a GitHub repo as owner/name',
+        'Nothing was changed.',
+      ].join('\n'),
+    );
   });
 
   it('without a terminal, fails on missing input and writes nothing', async () => {
@@ -436,9 +467,7 @@ describe.skipIf(!TEMPLATE)('runInit on a copy of the template', () => {
     const result = await run(root, VALID, { answers: ['x'] });
     expect(result.code).toBe(1);
     expect(result.asked).toEqual([]);
-    expect(result.err).toContain('--bundle-id');
-    expect(result.err).toContain('--repo');
-    expect(result.err).not.toContain('--slug,');
+    expect(result.err.split('\n')[0]).toBe('Missing --bundle-id, --repo. Nothing was changed.');
     expect(result.err).toContain('Usage');
     expect(snapshot(root, EDITED_FILES)).toEqual(before);
   });
@@ -451,6 +480,7 @@ describe.skipIf(!TEMPLATE)('runInit on a copy of the template', () => {
     });
     expect(result.code).toBe(0);
     expect(result.asked).toHaveLength(3);
+    expect(result.asked.every((p) => p.endsWith(': '))).toBe(true);
     expect(result.asked[0]).toMatch(/name/i);
     expect(result.asked[1]).toMatch(/bundle/i);
     expect(result.asked[2]).toMatch(/owner\/name/i);
@@ -518,10 +548,20 @@ describe.skipIf(!TEMPLATE)('runInit on a copy of the template', () => {
       const result = await run(root, VALID_ARGS);
       expect(result.code).toBe(1);
       expect(result.err).toContain(file);
-      expect(result.err).toContain('Nothing was changed');
+      expect(result.err).toMatch(/found it [01]\. Nothing was changed\.$/);
       expect(snapshot(root, EDITED_FILES)).toEqual(before);
     },
   );
+
+  it('says how often it found the text it replaces', async () => {
+    const root = copy();
+    const lock = readFileSync(join(root, 'package-lock.json'), 'utf8');
+    writeFileSync(join(root, 'package-lock.json'), lock.replace('agentic-expo-starter', 'mine'));
+    const result = await run(root, VALID_ARGS);
+    expect(result.err).toBe(
+      `package-lock.json does not look like the template's: expected "name": "agentic-expo-starter" 2 time(s), found it 1. Nothing was changed.`,
+    );
+  });
 
   it('writes nothing when a file is missing', async () => {
     const root = copy();
@@ -542,7 +582,7 @@ describe.skipIf(!TEMPLATE)('runInit on a copy of the template', () => {
     const before = snapshot(root, EDITED_FILES);
     const result = await run(root, VALID_ARGS);
     expect(result.code).toBe(1);
-    expect(result.err).toContain('app.json');
+    expect(result.err).toMatch(/^Could not read app\.json: .+\. Nothing was changed\.$/);
     expect(snapshot(root, EDITED_FILES)).toEqual(before);
   });
 
@@ -562,8 +602,7 @@ describe.skipIf(!TEMPLATE)('runInit on a copy of the template', () => {
       };
       const result = await run(root, VALID_ARGS, { fs });
       expect(result.code).toBe(1);
-      expect(result.err).toContain('disk full');
-      expect(result.err).toContain('Nothing was changed');
+      expect(result.err).toBe('Could not write the files: disk full. Nothing was changed.');
       expect(snapshot(root, EDITED_FILES)).toEqual(before);
       expect(leftovers(root)).toEqual([]);
     },
@@ -605,10 +644,49 @@ describe.skipIf(!TEMPLATE)('runInit on a copy of the template', () => {
     };
     const result = await run(root, VALID_ARGS, { fs });
     expect(result.code).toBe(1);
-    expect(result.err).toMatch(/Could not restore/);
-    expect(result.err).toContain(EDITED_FILES[0]);
-    expect(result.err).toContain(EDITED_FILES[1]);
-    expect(result.err).not.toContain('Nothing was changed');
+    expect(result.err).toBe(
+      'Could not write the files: rename failed. Could not restore app.json, package.json; get them back with git checkout.',
+    );
+  });
+
+  it.each(['{}', '{"expo": {}}'])(
+    'treats an app.json without the bundle identifier (%s) as initialized',
+    async (text) => {
+      const root = copy();
+      writeFileSync(join(root, 'app.json'), text);
+      const result = await run(root, VALID_ARGS);
+      expect(result.code).toBe(1);
+      expect(result.err).toMatch(/already initialized/);
+    },
+  );
+
+  it('in a terminal, asks for every value when none is given', async () => {
+    const root = copy();
+    const result = await run(root, [], {
+      isTTY: true,
+      answers: ['Sample Notes', 'sample-notes', 'a.b', 'a/b'],
+    });
+    expect(result.code).toBe(0);
+    expect(result.asked.map((p) => /name|slug|bundle|owner/i.exec(p)?.[0].toLowerCase())).toEqual([
+      'name',
+      'slug',
+      'bundle',
+      'owner',
+    ]);
+    expect((readJson(root, 'app.json') as AppJson).expo.scheme).toBe('sample-notes');
+  });
+
+  it('reports a failure that is not an Error', async () => {
+    const root = copy();
+    const fs: Init.WriteFs = {
+      ...realFs,
+      writeFileSync: () => {
+        // Code may throw any value, not only an Error: here a string
+        throw JSON.parse('"odd failure"');
+      },
+    };
+    const result = await run(root, VALID_ARGS, { fs });
+    expect(result.err).toBe('Could not write the files: odd failure. Nothing was changed.');
   });
 
   it('plans all files before writing any', () => {
@@ -670,6 +748,11 @@ describe('the command line', () => {
     const result = await runScript(INIT_SCRIPT, { args: ['--nme', 'x'] });
     expect(result.exitCode).toBe(1);
     expect(result.stderr).toContain('Usage');
+  });
+
+  it('does not run when node starts with no file', async () => {
+    const result = await runScript(INIT_SCRIPT, { args: ['--help'], entry: null });
+    expect(result).toEqual({ exitCode: undefined, stdout: '', stderr: '' });
   });
 
   it('does not run when imported', async () => {

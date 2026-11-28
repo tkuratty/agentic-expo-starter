@@ -5,7 +5,8 @@
     "scripts/guard-check.mjs",
     "scripts/commit-emails.mjs",
     "scripts/docs-only.mjs",
-    "scripts/eas-build.mjs"
+    "scripts/eas-build.mjs",
+    "scripts/init.mjs"
   ],
   "exclude": ["src/**/*.test.ts"],
   "arid": false,

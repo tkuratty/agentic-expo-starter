@@ -278,9 +278,9 @@ describe('require and run-if', () => {
   });
 
   it('run-if fails with a [dev-env] line when the command cannot start', () => {
-    const result = run(['run-if', 'node', '--', 'starter-no-such-command']);
+    const result = run(['run-if', 'node', '--', 'no-such-command-xyz']);
     expect(result.status).toBe(1);
-    expect(result.stderr).toMatch(/^\[dev-env\] Could not start: starter-no-such-command/m);
+    expect(result.stderr).toMatch(/^\[dev-env\] Could not start: no-such-command-xyz/m);
   });
 
   it('run-if runs npm', () => {

@@ -37,6 +37,9 @@ describe('.gitignore', () => {
     'a.pem',
     // git worktrees of subagents run with isolation: worktree
     '.claude/worktrees/agent-1/package.json',
+    // temporary copies that npm run init (scripts/init.mjs) could not remove after a failure
+    'app.json.init-tmp',
+    'src/app/_layout.tsx.init-tmp',
   ])('ignores %s', (path) => {
     expect(isIgnored(path)).toBe(true);
   });

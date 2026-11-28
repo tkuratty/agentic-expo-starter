@@ -94,7 +94,7 @@ describe('the source of init.mjs', () => {
     expect(imports.sort()).toEqual([
       'node:fs',
       'node:path',
-      'node:readline/promises',
+      'node:readline',
       'node:url',
       'node:util',
     ]);

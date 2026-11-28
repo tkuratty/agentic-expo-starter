@@ -62,5 +62,8 @@ credentials.json
 /ios
 /android
 
+# temporary copies that npm run init (scripts/init.mjs) could not remove after a failed write
+*.init-tmp
+
 # mutation testing cache and reports (commit mutator.accepted.json)
 .mutator/

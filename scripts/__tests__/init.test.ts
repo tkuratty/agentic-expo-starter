@@ -2,6 +2,7 @@ import { spawnSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import * as realFs from 'node:fs';
 import { join } from 'node:path';
+import { createInterface } from 'node:readline';
 import { PassThrough } from 'node:stream';
 import { runInNewContext } from 'node:vm';
 import { check, format, resolveConfig } from 'prettier';
@@ -69,7 +70,8 @@ async function run(
     isTTY: options.isTTY ?? false,
     ask: (prompt) => {
       asked.push(prompt);
-      return Promise.resolve(answers.shift() ?? '');
+      // undefined once the answers run out: the end of the input
+      return Promise.resolve(answers.shift());
     },
     log: (line) => out.push(line),
     error: (line) => err.push(line),
@@ -372,10 +374,13 @@ describe.skipIf(!TEMPLATE)('runInit on a copy of the template', () => {
     await run(root, VALID_ARGS);
     const after = snapshot(root, EDITED_FILES);
     for (const file of EDITED_FILES) {
-      const removed = before[file]?.split('\n').filter((l, i) => after[file]?.split('\n')[i] !== l);
+      // Split once: package-lock.json has tens of thousands of lines
+      const beforeLines = before[file]?.split('\n') ?? [];
+      const afterLines = after[file]?.split('\n') ?? [];
+      const removed = beforeLines.filter((l, i) => afterLines[i] !== l);
       // Only lines that held a default changed, and the line count is the same
-      expect(after[file]?.split('\n').length).toBe(before[file]?.split('\n').length);
-      for (const line of removed ?? []) expect(line).toMatch(/starter/i);
+      expect(afterLines.length).toBe(beforeLines.length);
+      for (const line of removed) expect(line).toMatch(/starter/i);
     }
   });
 
@@ -506,6 +511,21 @@ describe.skipIf(!TEMPLATE)('runInit on a copy of the template', () => {
     expect(result.err).toContain('--repo');
     expect(snapshot(root, EDITED_FILES)).toEqual(before);
   });
+
+  it.each([[[]], [['a.b']]])(
+    'in a terminal, writes nothing when the input ends after the answers %j',
+    async (answers) => {
+      const root = copy();
+      const before = snapshot(root, EDITED_FILES);
+      const result = await run(root, VALID, { isTTY: true, answers });
+      expect(result.code).toBe(1);
+      expect(result.asked).toHaveLength(answers.length + 1);
+      expect(result.err).toBe('The input ended before every value was given. Nothing was changed.');
+      expect(result.out).toBe('');
+      expect(snapshot(root, EDITED_FILES)).toEqual(before);
+      expect(leftovers(root)).toEqual([]);
+    },
+  );
 
   it('stops a second run without writing', async () => {
     const root = copy();
@@ -651,6 +671,65 @@ describe.skipIf(!TEMPLATE)('runInit on a copy of the template', () => {
     );
   });
 
+  it('keeps the failure message when a temporary copy cannot be removed, and names it', async () => {
+    const root = copy();
+    const before = snapshot(root, EDITED_FILES);
+    let writes = 0;
+    const removed: string[] = [];
+    const fs: Init.WriteFs = {
+      ...realFs,
+      writeFileSync: (path, data) => {
+        writes++;
+        if (writes === 4) throw new Error('disk full');
+        realFs.writeFileSync(path, data);
+      },
+      rmSync: (path, options) => {
+        removed.push(path);
+        if (path.endsWith('app.json.init-tmp') || path.endsWith('package-lock.json.init-tmp')) {
+          throw new Error('permission denied');
+        }
+        realFs.rmSync(path, options);
+      },
+    };
+    const result = await run(root, VALID_ARGS, { fs });
+    expect(result.code).toBe(1);
+    expect(result.err).toBe(
+      'Could not write the files: disk full. Nothing was changed. Could not remove app.json.init-tmp, package-lock.json.init-tmp; delete them by hand.',
+    );
+    expect(snapshot(root, EDITED_FILES)).toEqual(before);
+    // It still tries every temporary copy, and removes the ones it can
+    expect(removed).toEqual(EDITED_FILES.map((f) => join(root, f) + '.init-tmp'));
+    expect(leftovers(root).sort()).toEqual(
+      ['app.json.init-tmp', 'package-lock.json.init-tmp'].map((f) => join(root, f)),
+    );
+  });
+
+  it('names the files it could not restore and the copies it could not remove', async () => {
+    const root = copy();
+    let renames = 0;
+    const fs: Init.WriteFs = {
+      ...realFs,
+      renameSync: (from, to) => {
+        renames++;
+        if (renames === 2) throw new Error('rename failed');
+        realFs.renameSync(from, to);
+      },
+      writeFileSync: (path, data) => {
+        if (!path.endsWith('.init-tmp')) throw new Error('read-only');
+        realFs.writeFileSync(path, data);
+      },
+      rmSync: (path) => {
+        // A value that is not an Error
+        if (path.endsWith('README.md.init-tmp')) throw JSON.parse('"busy"');
+      },
+    };
+    const result = await run(root, VALID_ARGS, { fs });
+    expect(result.code).toBe(1);
+    expect(result.err).toBe(
+      'Could not write the files: rename failed. Could not restore app.json; get them back with git checkout. Could not remove README.md.init-tmp; delete them by hand.',
+    );
+  });
+
   it.each(['{}', '{"expo": {}}'])(
     'treats an app.json without the bundle identifier (%s) as initialized',
     async (text) => {
@@ -729,42 +808,40 @@ describe('applyChanges', () => {
 describe.skipIf(!TEMPLATE)('main', () => {
   type Opened = { input: unknown; output: unknown };
 
-  // main with a fake prompt in place of node:readline; `answers` are what the prompt returns
+  // main with node:readline on in-process streams: `stdin` is a PassThrough the test writes the
+  // typed or pasted text to, and ends for Ctrl+D
   function runMain(
     root: string,
     args: readonly string[],
-    options: { isTTY?: boolean; answers?: string[]; failQuestion?: boolean } = {},
+    options: { isTTY?: boolean; typed?: string; end?: boolean } = {},
   ) {
     const stdin = Object.assign(new PassThrough(), { isTTY: options.isTTY });
     const stdout = new PassThrough();
+    const shown: string[] = [];
+    stdout.on('data', (chunk: Buffer) => shown.push(chunk.toString()));
     const opened: Opened[] = [];
-    const asked: string[] = [];
     let closed = 0;
     const err: string[] = [];
-    const answers = [...(options.answers ?? [])];
+    const out: string[] = [];
+    if (options.typed !== undefined) stdin.write(options.typed);
+    if (options.end === true) stdin.end();
     const promise = main({
       args,
       scriptDir: join(root, 'scripts'),
       stdin,
       stdout,
-      log: () => undefined,
+      log: (line) => out.push(line),
       error: (line) => err.push(line),
       createInterface: (openOptions) => {
         opened.push(openOptions);
-        return {
-          question: (prompt) => {
-            asked.push(prompt);
-            return options.failQuestion === true
-              ? Promise.reject(new Error('input closed'))
-              : Promise.resolve(answers.shift() ?? '');
-          },
-          close: () => {
-            closed++;
-          },
-        };
+        const rl = createInterface(openOptions);
+        rl.on('close', () => {
+          closed++;
+        });
+        return rl;
       },
     });
-    return { promise, stdin, stdout, opened, asked, err, closed: () => closed };
+    return { promise, stdin, stdout, shown, opened, err, out, closed: () => closed };
   }
 
   it('changes the project that holds the script directory', async () => {
@@ -781,7 +858,7 @@ describe.skipIf(!TEMPLATE)('main', () => {
     async (isTTY) => {
       const root = copy();
       const before = snapshot(root, EDITED_FILES);
-      const run = runMain(root, VALID, { isTTY, answers: ['a.b', 'a/b'] });
+      const run = runMain(root, VALID, { isTTY, typed: 'a.b\na/b\n' });
       expect(await run.promise).toBe(1);
       expect(run.err.join('\n')).toContain('Missing --bundle-id, --repo.');
       expect(run.opened).toEqual([]);
@@ -791,14 +868,26 @@ describe.skipIf(!TEMPLATE)('main', () => {
 
   it('in a terminal, opens one prompt on the first question and closes it', async () => {
     const root = copy();
-    const run = runMain(root, VALID, { isTTY: true, answers: ['a.b', 'a/b'] });
+    const run = runMain(root, VALID, { isTTY: true });
+    run.stdin.write('a.b\n');
+    // The second answer comes after the first question has been answered, as a person types it
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    run.stdin.write('a/b\n');
     expect(await run.promise).toBe(0);
     expect(run.opened).toHaveLength(1);
     expect(run.opened[0]?.input).toBe(run.stdin);
     expect(run.opened[0]?.output).toBe(run.stdout);
-    expect(run.asked).toHaveLength(2);
     expect(run.closed()).toBe(1);
     expect((readJson(root, 'app.json') as AppJson).expo.ios.bundleIdentifier).toBe('a.b');
+    expect((readJson(root, 'package.json') as { name: string }).name).toBe('b');
+  });
+
+  it('shows each question before reading its answer', async () => {
+    const root = copy();
+    const run = runMain(root, VALID, { isTTY: true, typed: 'a.b\na/b\n' });
+    expect(await run.promise).toBe(0);
+    const shown = run.shown.join('');
+    expect(shown).toMatch(/^iOS bundle identifier[^\n]*: GitHub repository \(owner\/name\): $/);
   });
 
   it('in a terminal, opens no prompt when everything is given', async () => {
@@ -808,12 +897,87 @@ describe.skipIf(!TEMPLATE)('main', () => {
     expect(run.opened).toEqual([]);
   });
 
-  it('closes the prompt when a question fails, and writes nothing', async () => {
+  it('keeps every line of answers pasted at once, in order', async () => {
+    const root = copy();
+    const run = runMain(root, [], {
+      isTTY: true,
+      typed: 'Sample Notes\nsample-notes\nio.x.notes\nsomeone/Notes-App\n',
+    });
+    expect(await run.promise).toBe(0);
+    const app = readJson(root, 'app.json') as AppJson;
+    expect(app.expo.name).toBe('Sample Notes');
+    expect(app.expo.slug).toBe('sample-notes');
+    expect(app.expo.ios.bundleIdentifier).toBe('io.x.notes');
+    expect((readJson(root, 'package.json') as { name: string }).name).toBe('notes-app');
+    expect(run.closed()).toBe(1);
+  });
+
+  it('keeps pasted answers that arrive in one chunk after the first question', async () => {
+    const root = copy();
+    const run = runMain(root, VALID, { isTTY: true });
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    run.stdin.write('a.b\r\na/b\r\nextra line\n');
+    expect(await run.promise).toBe(0);
+    expect((readJson(root, 'app.json') as AppJson).expo.ios.bundleIdentifier).toBe('a.b');
+    expect((readJson(root, 'package.json') as { name: string }).name).toBe('b');
+    expect(run.closed()).toBe(1);
+  });
+
+  it.each([
+    ['nothing', ''],
+    ['one answer of two', 'a.b\n'],
+    ['one answer without a newline', 'a.b'],
+  ])(
+    'when the input ends after %s, closes the prompt, writes nothing and exits 1',
+    async (_, typed) => {
+      const root = copy();
+      const before = snapshot(root, EDITED_FILES);
+      const run = runMain(root, VALID, { isTTY: true, typed, end: true });
+      expect(await run.promise).toBe(1);
+      expect(run.err).toEqual([
+        'The input ended before every value was given. Nothing was changed.',
+      ]);
+      expect(run.out).toEqual([]);
+      expect(run.closed()).toBe(1);
+      expect(snapshot(root, EDITED_FILES)).toEqual(before);
+      expect(leftovers(root)).toEqual([]);
+    },
+  );
+
+  it('takes a last line without a newline at the end of the input as the last answer', async () => {
+    const root = copy();
+    const run = runMain(root, VALID, { isTTY: true, typed: 'a.b\na/b', end: true });
+    expect(await run.promise).toBe(0);
+    expect((readJson(root, 'package.json') as { name: string }).name).toBe('b');
+    expect(run.closed()).toBe(1);
+  });
+
+  it('closes the prompt when the run fails after it opened, and passes the error on', async () => {
     const root = copy();
     const before = snapshot(root, EDITED_FILES);
-    const run = runMain(root, VALID, { isTTY: true, failQuestion: true });
-    await expect(run.promise).rejects.toThrow('input closed');
-    expect(run.closed()).toBe(1);
+    const stdin = Object.assign(new PassThrough(), { isTTY: true });
+    let closed = 0;
+    const promise = main({
+      args: VALID,
+      scriptDir: join(root, 'scripts'),
+      stdin,
+      stdout: new PassThrough(),
+      log: () => undefined,
+      error: () => undefined,
+      createInterface: () => ({
+        on: () => undefined,
+        setPrompt: () => undefined,
+        prompt: () => undefined,
+        close: () => {
+          closed++;
+        },
+        [Symbol.asyncIterator]: () => ({
+          next: () => Promise.reject(new Error('read failed')),
+        }),
+      }),
+    });
+    await expect(promise).rejects.toThrow('read failed');
+    expect(closed).toBe(1);
     expect(snapshot(root, EDITED_FILES)).toEqual(before);
   });
 });

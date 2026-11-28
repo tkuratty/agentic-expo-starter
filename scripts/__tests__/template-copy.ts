@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process';
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync } from 'node:fs';
+import { copyFileSync, lstatSync, mkdirSync, mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 
@@ -18,7 +18,9 @@ export function isInitialized(root: string = ROOT): boolean {
 
 /**
  * The files of the repository: tracked ones, and new ones git does not ignore (so that a file added
- * in a change is covered before it is committed). Deleted files are left out.
+ * in a change is covered before it is committed). Deleted files, symlinks and directories are left
+ * out: git lists a symlinked node_modules (the `node_modules/` line of .gitignore matches only a
+ * directory) and a nested repository, and neither can be copied as a file.
  */
 export function repoFiles(root: string = ROOT): string[] {
   const result = spawnSync(
@@ -30,7 +32,11 @@ export function repoFiles(root: string = ROOT): string[] {
     },
   );
   if (result.status !== 0) throw new Error(`git ls-files failed: ${result.stderr}`);
-  const files = result.stdout.split('\0').filter((f) => f !== '' && existsSync(join(root, f)));
+  const files = result.stdout
+    .split('\0')
+    .filter(
+      (f) => f !== '' && lstatSync(join(root, f), { throwIfNoEntry: false })?.isFile() === true,
+    );
   return [...new Set(files)].sort();
 }
 

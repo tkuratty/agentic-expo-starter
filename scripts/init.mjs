@@ -11,7 +11,7 @@
 // The exit code is 0 on success (and for --help), 1 otherwise.
 import { readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { createInterface } from 'node:readline/promises';
+import { createInterface } from 'node:readline';
 import { pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
 
@@ -321,14 +321,26 @@ export function applyChanges(files, fs = realFs) {
         notRestored.push(f.file);
       }
     }
-    for (const f of files) fs.rmSync(f.path + TEMP_SUFFIX, { force: true });
-    const message = `Could not write the files: ${errorMessage(error)}.`;
-    return notRestored.length === 0
-      ? { ok: false, message: `${message} ${NOTHING_CHANGED}` }
-      : {
-          ok: false,
-          message: `${message} Could not restore ${notRestored.join(', ')}; get them back with git checkout.`,
-        };
+    // A failure here must not hide the one above: each copy is tried, and the ones left are named
+    /** @type {string[]} */
+    const notRemoved = [];
+    for (const f of files) {
+      try {
+        fs.rmSync(f.path + TEMP_SUFFIX, { force: true });
+      } catch {
+        notRemoved.push(f.file + TEMP_SUFFIX);
+      }
+    }
+    const message = [`Could not write the files: ${errorMessage(error)}.`];
+    message.push(
+      notRestored.length === 0
+        ? NOTHING_CHANGED
+        : `Could not restore ${notRestored.join(', ')}; get them back with git checkout.`,
+    );
+    if (notRemoved.length > 0) {
+      message.push(`Could not remove ${notRemoved.join(', ')}; delete them by hand.`);
+    }
+    return { ok: false, message: message.join(' ') };
   }
 }
 
@@ -358,7 +370,7 @@ export function nextSteps(input) {
  *   args: readonly string[],
  *   root: string,
  *   isTTY: boolean,
- *   ask: (prompt: string) => Promise<string>,
+ *   ask: (prompt: string) => Promise<string | undefined>,
  *   log: (line: string) => void,
  *   error: (line: string) => void,
  *   fs?: WriteFs,
@@ -394,9 +406,14 @@ export async function runInit({ args, root, isTTY, ask, log, error, fs = realFs 
     error(`Missing ${missing.map((f) => f.option).join(', ')}. ${NOTHING_CHANGED}\n\n${USAGE}`);
     return 1;
   }
-  // Asks, in order, for each value that is missing
+  // Asks, in order, for each value that is missing. `ask` gives undefined at the end of the input
   for (const { key, prompt } of FIELDS) {
-    values[key] = (values[key] ?? (await ask(`${prompt}: `))).trim();
+    const value = values[key] ?? (await ask(`${prompt}: `));
+    if (value === undefined) {
+      error(`The input ended before every value was given. ${NOTHING_CHANGED}`);
+      return 1;
+    }
+    values[key] = value.trim();
   }
   const input = /** @type {Input} */ (values);
 
@@ -450,7 +467,16 @@ function errorMessage(error) {
 }
 
 /**
- * @typedef {{ question: (prompt: string) => Promise<string>, close: () => void }} Prompter
+ * What main uses of a node:readline Interface: it shows each question with setPrompt and prompt,
+ * and reads the answers as the lines of one stream. Once the input has ended, the interface closes
+ * itself, and prompt would throw.
+ * @typedef {{
+ *   on: (event: 'close', listener: () => void) => unknown,
+ *   setPrompt: (prompt: string) => void,
+ *   prompt: () => void,
+ *   close: () => void,
+ *   [Symbol.asyncIterator]: () => AsyncIterator<string, undefined>,
+ * }} Prompter
  * @typedef {(options: { input: NodeJS.ReadableStream, output: NodeJS.WritableStream }) => Prompter}
  *   OpenPrompter
  */
@@ -458,6 +484,8 @@ function errorMessage(error) {
 /**
  * The command line: runInit on the project this script is in (the parent of `scriptDir`). In a
  * terminal it opens the prompt on the first question only, and always closes it at the end.
+ * Each answer is the next line of one line stream, so answers pasted together are kept, in order;
+ * the end of the input (Ctrl+D) gives no answer, and runInit stops without writing.
  * @param {{
  *   args: readonly string[],
  *   scriptDir: string,
@@ -472,14 +500,30 @@ function errorMessage(error) {
 export async function main({ args, scriptDir, stdin, stdout, log, error, createInterface: open }) {
   /** @type {Prompter | undefined} */
   let prompter;
+  /** @type {AsyncIterator<string, undefined> | undefined} */
+  let lines;
+  let closed = false;
   try {
     return await runInit({
       args,
       root: join(scriptDir, '..'),
       isTTY: stdin.isTTY === true,
-      ask: (prompt) => {
-        prompter ??= open({ input: stdin, output: stdout });
-        return prompter.question(prompt);
+      ask: async (prompt) => {
+        if (prompter === undefined) {
+          prompter = open({ input: stdin, output: stdout });
+          prompter.on('close', () => {
+            closed = true;
+          });
+          // Made right after the prompt opens, so that it keeps every line that comes before it is
+          // asked for. After the end of the input it still gives the lines that came before it
+          lines = prompter[Symbol.asyncIterator]();
+        }
+        if (!closed) {
+          prompter.setPrompt(prompt);
+          prompter.prompt();
+        }
+        // At the end of the input the value is undefined
+        return (await /** @type {AsyncIterator<string, undefined>} */ (lines).next()).value;
       },
       log,
       error,

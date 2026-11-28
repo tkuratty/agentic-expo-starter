@@ -1,0 +1,64 @@
+name: Bug
+description: Something does not work as expected
+title: '[Bug] '
+labels: ['bug']
+body:
+  - type: textarea
+    id: actual
+    attributes:
+      label: What happens
+      description: What you did and what happened. Paste error messages or logs (no personal data)
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behaviour
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      value: |
+        1. 
+        2. 
+        3. 
+    validations:
+      required: true
+  - type: input
+    id: env
+    attributes:
+      label: Where it happened
+      description: Device, OS, build type (development build / EAS / simulator / web)
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Acceptance criteria
+      description: How we know it is fixed. Write a test that reproduces it first, if possible
+      value: |
+        - [ ] A test reproduces the bug and passes after the fix
+        - [ ] 
+    validations:
+      required: true
+  - type: textarea
+    id: bug-kinds
+    attributes:
+      label: Bug kinds to prevent
+      description: 2-3 concrete ways it could come back. The reviewer injects such bugs and checks that tests catch them (issue-workflow skill)
+      placeholder: |
+        - The same failure remains for a similar input (empty, second time)
+        - Skipping the step before the fixed one brings the failure back
+    validations:
+      required: true
+  - type: dropdown
+    id: environment
+    attributes:
+      label: Where the work can be done
+      options:
+        - Anywhere (logic bug; reproducible in tests)
+        - A device is needed to check
+        - Needs a Mac (native bug or crash)
+        - Unknown
+    validations:
+      required: true

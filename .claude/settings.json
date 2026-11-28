@@ -1,0 +1,53 @@
+{
+  "enabledPlugins": {
+    "expo@claude-plugins-official": true
+  },
+  "extraKnownMarketplaces": {
+    "claude-plugins-official": {
+      "source": { "source": "github", "repo": "anthropics/claude-plugins-official" },
+      "autoUpdate": false
+    }
+  },
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node scripts/dev-env.mjs --hook"
+          }
+        ]
+      }
+    ]
+  },
+  "permissions": {
+    "allow": [
+      "Bash(node scripts/dev-env.mjs)",
+      "Bash(node scripts/dev-env.mjs --json)",
+      "Bash(node scripts/dev-env.mjs --hook)",
+      "Bash(node scripts/dev-env.mjs require node)",
+      "Bash(node scripts/dev-env.mjs require deps)",
+      "Bash(node scripts/dev-env.mjs require check)",
+      "Bash(node scripts/dev-env.mjs require ios-local-build)",
+      "Bash(node scripts/dev-env.mjs require android-local-build)",
+      "Bash(node scripts/dev-env.mjs require device)",
+      "Bash(node scripts/dev-env.mjs require web)",
+      "Bash(node scripts/dev-env.mjs require eas)",
+      "Bash(node scripts/dev-env.mjs require similarity)",
+      "Bash(npm run env)",
+      "Bash(npm run check)",
+      "Bash(npm run typecheck)",
+      "Bash(npm run lint)",
+      "Bash(npm run lint:rules)",
+      "Bash(npm run lint:dead)",
+      "Bash(npm run lint:similarity)",
+      "Bash(npm run format)",
+      "Bash(npm run format:check)",
+      "Bash(npm test)",
+      "Bash(npm run test:mutation)",
+      "Bash(npm run test:mutation:diff)",
+      "Bash(npm run test:e2e)",
+      "Bash(npx --no-install mutator --since origin/main)"
+    ]
+  }
+}

@@ -1,0 +1,28 @@
+{
+  "extends": "expo/tsconfig.base",
+  "compilerOptions": {
+    "strict": true,
+    "noUncheckedIndexedAccess": true,
+    "noImplicitOverride": true,
+    "noFallthroughCasesInSwitch": true,
+    "noPropertyAccessFromIndexSignature": true,
+    "types": ["expo/types"],
+    "paths": {
+      "@/*": ["./src/*"]
+    }
+  },
+  "include": ["**/*.ts", "**/*.tsx", "**/*.mts"],
+  "exclude": [
+    "node_modules",
+    "ios",
+    "android",
+    ".expo",
+    ".mutator",
+    ".claude/worktrees",
+    "src/**/__tests__/**",
+    "scripts/**/__tests__/**",
+    "vitest.config.mts",
+    "e2e/**",
+    "playwright.config.ts"
+  ]
+}

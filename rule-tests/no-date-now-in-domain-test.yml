@@ -1,0 +1,8 @@
+id: no-date-now-in-domain
+valid:
+  - 'export function isExpired(now: number, deadline: number) { return now > deadline; }'
+  - 'const d = new Date(timestamp);'
+invalid:
+  - 'const now = Date.now();'
+  - 'const today = new Date();'
+  - 'const t = performance.now();'

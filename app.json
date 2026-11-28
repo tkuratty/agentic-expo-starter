@@ -1,0 +1,21 @@
+{
+  "expo": {
+    "name": "Starter",
+    "slug": "starter",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "automatic",
+    "ios": {
+      "supportsTablet": false,
+      "bundleIdentifier": "com.example.starter",
+      "infoPlist": {
+        "ITSAppUsesNonExemptEncryption": false
+      }
+    },
+    "android": {
+      "package": "com.example.starter"
+    },
+    "plugins": ["expo-router", "expo-status-bar"],
+    "scheme": "starter"
+  }
+}

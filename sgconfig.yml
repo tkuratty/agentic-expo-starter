@@ -1,0 +1,6 @@
+# Project-specific structural rules (what ESLint cannot express).
+# Add a rule test-first: write valid/invalid cases in rule-tests/, then the rule in rules/.
+ruleDirs:
+  - rules
+testConfigs:
+  - testDir: rule-tests

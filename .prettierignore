@@ -1,0 +1,13 @@
+node_modules/
+.expo/
+dist/
+web-shots/
+e2e-site/
+test-results/
+playwright-report/
+ios/
+android/
+package-lock.json
+*.md
+.mutator/
+rule-tests/__snapshots__/

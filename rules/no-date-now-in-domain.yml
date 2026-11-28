@@ -1,0 +1,17 @@
+id: no-date-now-in-domain
+language: TypeScript
+severity: error
+message: src/domain takes the current time as an argument instead of reading the clock
+note: |
+  Logic in src/domain must be deterministic so tests and mutation testing give stable results.
+  Read the clock at the edge (a screen or a hook) and pass the time in.
+  This is also an example of a project-specific structural rule: add yours test-first in rule-tests/.
+files:
+  - src/domain/**/*.ts
+ignores:
+  - src/domain/**/__tests__/**
+rule:
+  any:
+    - pattern: Date.now()
+    - pattern: new Date()
+    - pattern: performance.now()
